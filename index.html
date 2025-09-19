@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>평점 합산 및 순위 계산기</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px_10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .rating-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .rating-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            table-layout: fixed;
+        }
+        .rating-table th, .rating-table td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        .rating-table th {
+            background-color: #e9ecef;
+        }
+        .rating-table thead th:first-child {
+            width: 130px; /* 평가자 이름 칸 너비 */
+        }
+        .rating-table input[type="number"] {
+            width: 80%;
+            padding: 5px;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        /* Chrome, Safari, Edge, Opera에서 숫자 입력 필드의 화살표 숨기기 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+        /* Firefox에서 숫자 입력 필드의 화살표 숨기기 */
+        input[type=number] {
+          -moz-appearance: textfield;
+        }
+        .summary-row td {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .total-score-row {
+             background-color: #fff3cd;
+        }
+        .rank-row {
+            background-color: #d1ecf1;
+        }
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>평점 합산 및 순위 계산기 🏆</h1>
+
+    <div class="rating-section">
+        <table class="rating-table">
+            <thead>
+                <tr id="tableHeader">
+                    <th>평가자</th>
+                    </tr>
+            </thead>
+            <tbody id="ratingBody">
+                </tbody>
+            <tfoot>
+                <tr class="summary-row total-score-row">
+                    <td><strong>총점</strong></td>
+                </tr>
+                <tr class="summary-row rank-row">
+                    <td><strong>순위</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+        <button onclick="addEvaluator()">평가자 추가하기 (+)</button>
+    </div>
+</div>
+
+<script>
+    const subjects = ["박송근", "시종수", "이수길", "조성민", "이은호", "김종철", "정진승", "심현보", "최민복", "전진수"];
+    const tableHeader = document.getElementById('tableHeader');
+    const ratingBody = document.getElementById('ratingBody');
+    const totalScoreRow = document.querySelector('.total-score-row');
+    const rankRow = document.querySelector('.rank-row');
+
+    // 1. 고정된 대상자 이름으로 테이블 헤더와 푸터 생성
+    subjects.forEach((name, index) => {
+        // 헤더 생성
+        const th = document.createElement('th');
+        th.textContent = name;
+        tableHeader.appendChild(th);
+        
+        // 총점 셀 생성
+        const totalTd = document.createElement('td');
+        totalTd.id = `total-${index}`;
+        totalTd.textContent = '0';
+        totalScoreRow.appendChild(totalTd);
+        
+        // 순위 셀 생성
+        const rankTd = document.createElement('td');
+        rankTd.id = `rank-${index}`;
+        rankTd.textContent = '-';
+        rankRow.appendChild(rankTd);
+    });
+
+    // 2. 평가자 행 추가 함수
+    function addEvaluator() {
+        const row = document.createElement('tr');
+        
+        // 평가자 이름 입력 셀 (사용자가 자신을 식별할 수 있도록)
+        const nameCell = document.createElement('td');
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.placeholder = '평가자 (선택)';
+        nameCell.appendChild(nameInput);
+        row.appendChild(nameCell);
+
+        // 점수 입력 셀
+        subjects.forEach((_, i) => {
+            const scoreCell = document.createElement('td');
+            const scoreInput = document.createElement('input');
+            scoreInput.type = 'number';
+            scoreInput.min = '0';
+            scoreInput.max = '100';
+            scoreInput.dataset.subjectIndex = i;
+            scoreInput.oninput = calculateTotalsAndRank; // 점수 입력 시 총점/순위 다시 계산
+            scoreCell.appendChild(scoreInput);
+            row.appendChild(scoreInput);
+        });
+
+        ratingBody.appendChild(row);
+    }
+
+    // 3. 총점 및 순위 계산 함수
+    function calculateTotalsAndRank() {
+        let scoresData = subjects.map((name, index) => ({ name: name, score: 0, originalIndex: index }));
+
+        // 모든 점수 입력 필드를 순회하며 총점 계산
+        const allScoreInputs = document.querySelectorAll('#ratingBody input[type="number"]');
+        allScoreInputs.forEach(input => {
+            let score = parseInt(input.value, 10);
+            if (score > 100) { // 100점 초과 시 100점으로 제한
+                input.value = 100;
+                score = 100;
+            }
+             if (score < 0) { // 0점 미만 시 0점으로 제한
+                input.value = 0;
+                score = 0;
+            }
+
+            if (!isNaN(score)) {
+                const subjectIndex = parseInt(input.dataset.subjectIndex, 10);
+                scoresData[subjectIndex].score += score;
+            }
+        });
+
+        // 화면에 총점 업데이트
+        scoresData.forEach(data => {
+            document.getElementById(`total-${data.originalIndex}`).textContent = data.score;
+        });
+
+        // 점수 기준으로 내림차순 정렬
+        scoresData.sort((a, b) => b.score - a.score);
+
+        // 순위 계산 (동점자 처리 포함)
+        let rank = 1;
+        for (let i = 0; i < scoresData.length; i++) {
+            if (i > 0 && scoresData[i].score < scoresData[i-1].score) {
+                rank = i + 1;
+            }
+            scoresData[i].rank = rank;
+        }
+
+        // 화면에 순위 업데이트
+        scoresData.forEach(data => {
+            document.getElementById(`rank-${data.originalIndex}`).textContent = `${data.rank}위`;
+        });
+    }
+
+    // 페이지 로드 시 기본 평가자 1명 추가
+    window.onload = () => {
+        addEvaluator();
+    };
+</script>
+
+</body>
+</html>
